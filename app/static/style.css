@@ -105,7 +105,7 @@ h1 {
   padding: 2.4rem 0 1.6rem;
   overflow-x: auto;
 }
-.anatomy { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 .15rem; font-family: var(--mono); }
+.anatomy { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.2rem 1.1rem; font-family: var(--mono); }
 .seg { display: flex; flex-direction: column; min-width: 0; }
 .seg-text {
   font-size: clamp(1.25rem, 3.4vw, 2.3rem);
@@ -114,6 +114,7 @@ h1 {
   padding-bottom: .35rem;
   border-bottom: 4px solid var(--rule);
   max-width: 22ch;
+  align-self: flex-start;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -121,8 +122,8 @@ h1 {
 .seg[data-sev="warn"] .seg-text { border-color: var(--warn); }
 .seg[data-sev="fail"] .seg-text { border-color: var(--fail); color: var(--fail); }
 .seg-name { font: 500 .8rem var(--sans); color: var(--muted); margin-top: .45rem; }
-.seg-notes { list-style: none; margin: .35rem 0 0; padding: 0; max-width: 16rem; }
-.seg-notes li { font: 500 .88rem/1.35 var(--sans); padding-left: .9rem; position: relative; margin-bottom: .3rem; }
+.seg-notes { list-style: none; margin: .35rem 0 0; padding: 0; }
+.seg-notes li { white-space: nowrap; font: 500 .88rem/1.35 var(--sans); padding-left: .9rem; position: relative; margin-bottom: .3rem; }
 .seg-notes li::before { content: ""; position: absolute; left: 0; top: .45em; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
 .seg-notes .warn { color: var(--warn); }
 .seg-notes .fail { color: var(--fail); }
