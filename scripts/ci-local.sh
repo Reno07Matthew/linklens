@@ -33,12 +33,14 @@ curl -fsS http://localhost:30080/healthz; echo
 curl -fsS http://localhost:30080/api/version; echo
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:30080/api/scan \
   -H 'Content-Type: application/json' -d '{"url":"http://169.254.169.254/"}')
-[ "$code" = 400 ] && echo "SSRF guard OK (HTTP $code)"
-for i in $(seq 1 20); do
-  up=$(curl -sG http://localhost:30090/api/v1/query --data-urlencode 'query=sum(up{job="linklens"})' \
-    | $PY -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(int(float(r[0]["value"][1])) if r else 0)')
-  [ "$up" -ge 2 ] && { echo "Prometheus: $up linklens targets up"; break; }
+[ "$code" = 400 ]; echo "SSRF guard OK (HTTP $code)"
+want=$(kubectl -n linklens get deploy linklens -o jsonpath='{.spec.replicas}')
+for i in $(seq 1 30); do
+  # Old pods linger in service discovery briefly after a rollout: wait for exactly $want targets, all up.
+  state=$(curl -sG http://localhost:30090/api/v1/query --data-urlencode 'query=up{job="linklens"}' \
+    | $PY -c 'import json,sys; v=[r["value"][1] for r in json.load(sys.stdin)["data"]["result"]]; print(len(v), v.count("1"))')
+  [ "$state" = "$want $want" ] && { echo "Prometheus: $want/$want linklens targets up"; break; }
   sleep 5
 done
-[ "$up" -ge 2 ]
+[ "$state" = "$want $want" ]
 printf '\n\033[1;32mPipeline passed: %s is live\033[0m\n' "$VERSION"
