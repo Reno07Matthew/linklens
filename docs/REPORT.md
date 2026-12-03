@@ -2,14 +2,11 @@
 
 **End-to-end DevOps: CI/CD, Docker, Kubernetes and Monitoring**
 
-| | |
-|---|---|
-| Name | ______________________ |
-| Register No. | ______________________ |
-| Class | MCA |
-| Course | DevOps (CIA 3) |
-| Date | 3 December 2026 |
-| Source code | `https://github.com/Reno07Matthew/linklens` |
+**Name:** ______________________ &nbsp;&nbsp; **Register No.:** ______________________
+
+**Class:** MCA &nbsp;&nbsp; **Course:** DevOps (CIA 3) &nbsp;&nbsp; **Date:** 3 December 2026
+
+**Source code:** https://github.com/Reno07Matthew/linklens
 
 ---
 
@@ -96,7 +93,7 @@ linklens/
 │   ├── main.py            API routes, security headers, Prometheus metrics
 │   ├── scanner.py         all URL checks and the grading logic
 │   └── static/            web page (index.html, style.css, app.js)
-├── tests/                 24 pytest tests (no internet needed)
+├── tests/                 32 pytest tests (no internet needed)
 ├── Dockerfile
 ├── requirements.txt       pinned runtime dependencies
 ├── k8s/
@@ -128,7 +125,7 @@ The scanner logic is in `app/scanner.py`, and `app/main.py` exposes it:
 - **SSRF guard.** A scanner that fetches any URL could be abused to reach internal services. LinkLens refuses private, loopback and cloud-metadata addresses (`127.0.0.1`, `10.x`, `169.254.169.254`, …), and it checks every redirect hop the same way.
 - **Its own security headers.** The app sends the same headers it checks other sites for: CSP, X-Frame-Options, nosniff, Referrer-Policy and Permissions-Policy.
 
-**Tests.** 24 tests cover URL parsing, every phishing rule, header and redirect checks, grading, the SSRF guard and the API. Network calls are replaced with fakes, so the tests run offline in under a second.
+**Tests.** 32 tests cover URL parsing, every phishing rule, header and redirect checks, grading, the SSRF guard (including IPv6 tricks), malformed input and the API. Network calls are replaced with fakes, so the tests run offline in under a second.
 
 ```
 pytest -v
@@ -137,7 +134,7 @@ bandit -r app
 
 ![pytest output](screenshots/10-pytest.png)
 
-*Figure 4: All 24 tests pass.*
+*Figure 4: All 32 tests pass.*
 
 ![bandit output](screenshots/11-bandit.png)
 
@@ -304,7 +301,18 @@ Pull requests run jobs 1 and 2 without pushing anything. Only `main` and tags ar
 
 *Figure 14: Test → Bandit → build → Trivy → rolling deploy → verify. Exit code 0.*
 
-<!-- GITHUB_ACTIONS_SECTION -->
+### Pipeline run on GitHub Actions
+
+Pushing to GitHub started the real pipeline. The first push of `main` and the `v1.3.0` tag both passed all three jobs: the image was built, scanned, pushed to `ghcr.io/reno07matthew/linklens`, deployed to a fresh kind cluster inside the GitHub runner, and verified there.
+
+![GitHub Actions run](screenshots/51-github-actions.png)
+
+*Figure 15: GitHub Actions: test → build/scan/push → deploy & verify, all green (3 min 5 s).*
+
+![GitHub Actions from the CLI](screenshots/50-github-actions-cli.png)
+
+*Figure 16: The same runs from the `gh` CLI. The deploy job's log shows the rollout, a phishing link graded F, the SSRF guard returning 400, and Prometheus seeing both pods (`2 2`).*
+
 
 ### Rolling update
 
@@ -312,11 +320,11 @@ While the pipeline deployed v1.1.0, the pod list was watched live. A new pod sta
 
 ![Rolling update](screenshots/31-rollout-watch.png)
 
-*Figure 15: Pod events during the rolling update.*
+*Figure 17: Pod events during the rolling update.*
 
 ![Rollout history](screenshots/32-rollout-history.png)
 
-*Figure 16: Rollout history and ReplicaSets. Old ReplicaSets are kept so a rollback is instant.*
+*Figure 18: Rollout history and ReplicaSets. Old ReplicaSets are kept so a rollback is instant.*
 
 ### Rollback
 
@@ -324,7 +332,7 @@ While the pipeline deployed v1.1.0, the pod list was watched live. A new pod sta
 
 ![Rollback](screenshots/33-rollback.png)
 
-*Figure 17: Rollback. `/api/version` confirms that v1.0.0 is serving again.*
+*Figure 19: Rollback. `/api/version` confirms that v1.0.0 is serving again.*
 
 ### Self-healing
 
@@ -332,7 +340,7 @@ When a pod was deleted on purpose, the Deployment created a replacement within a
 
 ![Self-healing](screenshots/34-self-healing.png)
 
-*Figure 18: The deleted pod was replaced automatically.*
+*Figure 20: The deleted pod was replaced automatically.*
 
 ## 10. Step 5: Monitoring
 
@@ -366,19 +374,19 @@ Prometheus discovers pods through the Kubernetes API and scrapes every pod that 
 
 ![Load test](screenshots/40-load-test.png)
 
-*Figure 19: Load test output.*
+*Figure 21: Load test output.*
 
 ![Prometheus targets](screenshots/41-prom-targets.png)
 
-*Figure 20: Prometheus target health. Both LinkLens pods are UP.*
+*Figure 22: Prometheus target health. Both LinkLens pods are UP.*
 
 ![Prometheus query](screenshots/43-prom-graph.png)
 
-*Figure 21: PromQL query: scans per minute, split by grade.*
+*Figure 23: PromQL query: scans per minute, split by grade.*
 
 ![Prometheus alerts](screenshots/42-prom-alerts.png)
 
-*Figure 22: The load test sent many phishing links, so the PhishingSurge alert really fired.*
+*Figure 24: The load test sent many phishing links, so the PhishingSurge alert really fired.*
 
 ### Grafana dashboard
 
@@ -386,7 +394,7 @@ The dashboard is stored in the repository (`k8s/monitoring/linklens.json`) and l
 
 ![Grafana dashboard](screenshots/44-grafana.png)
 
-*Figure 23: Total scans, phishing count, healthy pods, p95 scan time, scans per minute by grade, grade distribution, scan duration, most failed checks, rejected requests and memory per pod.*
+*Figure 25: Total scans, phishing count, healthy pods, p95 scan time, scans per minute by grade, grade distribution, scan duration, most failed checks, rejected requests and memory per pod.*
 
 ### Outage drill
 
@@ -394,15 +402,15 @@ To prove that alerting works, the app was scaled to zero replicas. About a minut
 
 ![Outage drill](screenshots/45-outage-drill.png)
 
-*Figure 24: Scaling to zero. The Prometheus API reports LinkLensDown as firing.*
+*Figure 26: Scaling to zero. The Prometheus API reports LinkLensDown as firing.*
 
 ![Alert firing](screenshots/46-alert-firing.png)
 
-*Figure 25: LinkLensDown firing in the Prometheus UI.*
+*Figure 27: LinkLensDown firing in the Prometheus UI.*
 
 ![Recovery](screenshots/47-outage-recover.png)
 
-*Figure 26: Recovery.*
+*Figure 28: Recovery.*
 
 ## 11. Problems found and fixed during the project
 
@@ -415,23 +423,26 @@ To prove that alerting works, the app was scaled to zero replicas. About a minut
 | 5 | Pipeline's Prometheus check always failed | First pipeline run | `curl` treated `{}` in the query as a pattern. Switched to `--data-urlencode` |
 | 6 | Pipeline counted old, terminated pods as "up" | Second pipeline run | Wait until exactly 2 targets exist and both are up |
 | 7 | Notes in the URL breakdown overlapped | Screenshot review | Layout fixed in v1.2.0 and shipped through the pipeline |
+| 8 | Malformed links (`example.com:abc`, `https://[::1`) caused HTTP 500 errors | Code review | They now return a clear HTTP 400. Tests added |
+| 9 | Real words like `apply.com` were flagged as imitating *apple* | Code review | Spelling-distance rule only for brand names of 6+ letters |
+| 10 | IPv6 forms such as `64:ff9b::7f00:1` could hide a private IPv4 address from the SSRF guard | Code review | The guard unwraps IPv4 addresses embedded in IPv6. Tests added. Shipped as v1.3.0 |
 
 ## 12. Result
 
 | Requirement | Done |
 |---|---|
-| Application with automated tests | 24 tests, all passing |
+| Application with automated tests | 32 tests, all passing |
 | Docker image | Non-root, health-checked, 0 fixable HIGH/CRITICAL vulnerabilities |
-| CI/CD pipeline | Test → code scan → build → image scan → push → deploy → verify |
+| CI/CD pipeline | Test → code scan → build → image scan → push → deploy → verify, passing on GitHub Actions |
 | Kubernetes deployment | 2 replicas, probes, limits, hardened security context, NodePort service |
-| Zero-downtime update and rollback | Shown with v1.0.0 → v1.1.0 → v1.0.0 → v1.1.0 → v1.2.0 |
+| Zero-downtime update and rollback | Shown with v1.0.0 → v1.1.0 → v1.0.0 (rollback) → v1.1.0 → v1.2.0 → v1.3.0 |
 | Self-healing | Deleted pod replaced automatically |
 | Monitoring | Prometheus with pod auto-discovery and 4 alert rules, Grafana dashboard as code |
 | Alerting tested | PhishingSurge fired under load; LinkLensDown fired during the outage drill |
 
 ## 13. Conclusion
 
-The project took a working application from source code to a monitored Kubernetes deployment, with each step automated. The pipeline and the scans caught real problems: two vulnerable packages in the image, a scoring bug, and two bugs in the pipeline's own checks. Each was fixed before it reached the running app. Kubernetes kept the app available through updates, a rollback and a deleted pod. Prometheus and Grafana showed what the app was doing and raised an alert when it went down.
+The project took a working application from source code to a monitored Kubernetes deployment, with each step automated. Testing, scanning and review caught real problems: two vulnerable packages in the image, scoring bugs, crash cases, an SSRF gap, and two bugs in the pipeline's own checks. Each was fixed before it reached the running app. Kubernetes kept the app available through updates, a rollback and a deleted pod. Prometheus and Grafana showed what the app was doing and raised an alert when it went down.
 
 ## 14. How to run it
 

@@ -1,5 +1,7 @@
 # LinkLens
 
+[![CI/CD](https://github.com/Reno07Matthew/linklens/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/Reno07Matthew/linklens/actions/workflows/ci-cd.yml)
+
 **Check a link before you click it.** LinkLens takes a URL apart, looks for the tricks phishing pages use, and tests how well the site protects its visitors: security headers, TLS certificate and redirect chain. Each link gets one A–F grade.
 
 ![LinkLens scanning a phishing-style link](docs/screenshots/01-ui-phishing.png)
@@ -42,7 +44,7 @@ The scanner refuses private, loopback and cloud-metadata addresses (SSRF guard),
 ## Tests
 
 ```
-pytest -v        # 24 unit + API tests, no network needed
+pytest -v        # 32 unit + API tests, no network needed
 bandit -r app    # static security scan
 ```
 

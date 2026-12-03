@@ -20,6 +20,8 @@ pre { background: #0f1626; color: #e7ecf6; padding: 8pt 10pt; border-radius: 5pt
 pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
 img { display: block; max-width: 100%; max-height: 225mm; margin: 8pt auto 2pt; border: 1px solid #cdd5e6; border-radius: 4pt; }
 p:has(> img) { break-inside: avoid; margin: 0; }
+img[src$="03-ui-mobile.png"] { max-height: 150mm; }
+img[src$="01-ui-phishing.png"], img[src$="02-ui-safe.png"] { max-height: 200mm; }
 p > em:only-child { display: block; text-align: center; color: #56617d; font-size: 9pt; margin-bottom: 10pt; }
 hr { border: 0; border-top: 1px solid #cdd5e6; }
 """
