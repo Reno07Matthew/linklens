@@ -112,10 +112,16 @@ def analyze_url(url):
         out.append(finding("punycode", "Unicode lookalike characters", "warn",
                            "The domain uses punycode, which can disguise letters from other alphabets.", "domain"))
 
-    brand = _lookalike_of(p["domain"]) if p["suffix"] else None
-    if brand:
+    # Check the whole name and each hyphen-separated piece ("paypa1-secure-login").
+    tokens = [p["domain"]] + (p["domain"].split("-") if "-" in p["domain"] else []) if p["suffix"] else []
+    fake = next(((t, b) for t in tokens if (b := _lookalike_of(t))), None)
+    if fake:
+        token, brand = fake
         out.append(finding("lookalike", f"Imitates {brand}", "fail",
-                           f"'{p['domain']}' is spelled to pass for '{brand}': {_swap_note(p['domain'], brand)}.", "domain"))
+                           f"'{token}' is spelled to pass for '{brand}': {_swap_note(token, brand)}.", "domain"))
+    elif used := next((t for t in tokens[1:] if t in BRANDS), None):
+        out.append(finding("brand-in-domain", f"Uses the name '{used}'", "warn",
+                           f"{registered_domain(url)} is not {used}'s own domain.", "domain"))
 
     sub_labels = [x for x in p["subdomain"].split(".") if x]
     in_sub = next((b for b in BRANDS if b in sub_labels and p["domain"] != b), None)

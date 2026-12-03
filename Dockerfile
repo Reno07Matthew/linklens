@@ -6,7 +6,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --upgrade pip && pip install -r requirements.txt \
+# Patch OS packages, install deps, drop install-only tools (pip, setuptools) that Trivy flags, add a non-root user.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+    && pip install --upgrade pip && pip install -r requirements.txt \
+    && pip uninstall -y setuptools wheel pip \
     && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin linklens
 
 COPY app ./app

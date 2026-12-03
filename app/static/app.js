@@ -146,5 +146,5 @@ form.addEventListener("submit", (e) => {
 });
 document.querySelectorAll("[data-try]").forEach((b) => b.addEventListener("click", () => scan(b.dataset.try)));
 
-fetch("/api/version").then((r) => r.json()).then((v) => { $("#version").textContent = `v${v.version} on ${v.pod}`; }).catch(() => {});
+fetch("/api/version").then((r) => r.json()).then((v) => { $("#version").textContent = `${v.version.replace(/^v?/, "v")} on ${v.pod}`; }).catch(() => {});
 loadHistory();

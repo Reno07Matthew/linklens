@@ -128,3 +128,10 @@ def test_lookalike_detail_names_the_swap():
     detail = lambda u: next(f["detail"] for f in analyze_url(u) if f["id"] == "lookalike")
     assert "'1' instead of 'l'" in detail("https://paypa1.com")
     assert "'rn' instead of 'm'" in detail("https://arnazon.com")
+
+
+def test_brand_hidden_in_hyphenated_domain():
+    assert severities(analyze_url("https://paypa1-secure-login.xyz"))["lookalike"] == "fail"
+    assert severities(analyze_url("https://g00gle-account.top"))["lookalike"] == "fail"
+    assert severities(analyze_url("https://paypal-support.com"))["brand-in-domain"] == "warn"
+    assert "brand-in-domain" not in severities(analyze_url("https://paypal.com"))

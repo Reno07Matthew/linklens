@@ -1,0 +1,142 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test & code scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Unit + API tests
+        run: pytest -v
+      - name: Bandit (Python security linter)
+        run: bandit -r app
+
+  build:
+    name: Build, scan & push image
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.vars.outputs.image }}
+      tag: ${{ steps.vars.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: vars
+        run: |
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.vars.outputs.image }}
+          tags: |
+            type=raw,value=${{ steps.vars.outputs.tag }}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APP_VERSION=${{ github.ref_type == 'tag' && github.ref_name || steps.vars.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Trivy image scan (fail on fixable HIGH/CRITICAL)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 \
+            image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
+            "${{ steps.vars.outputs.image }}:${{ steps.vars.outputs.tag }}"
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push image
+        if: github.event_name != 'pull_request'
+        run: docker push --all-tags "${{ steps.vars.outputs.image }}"
+
+  deploy:
+    name: Deploy to Kubernetes & verify
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      IMAGE: ${{ needs.build.outputs.image }}:${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create kind cluster
+        uses: helm/kind-action@v1.15.2
+        with:
+          cluster_name: linklens
+          config: scripts/kind-config.yaml
+      - name: Pull image from GHCR and load into the cluster
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull "$IMAGE"
+          kind load docker-image "$IMAGE" --name linklens
+      - name: Deploy app + monitoring
+        run: |
+          # Pin the exact image this run built instead of :latest.
+          sed -i "s|image: ghcr.io/.*/linklens:.*|image: $IMAGE|" k8s/deployment.yaml
+          kubectl apply -k k8s/
+          kubectl -n linklens rollout status deployment/linklens --timeout=180s
+          kubectl -n monitoring rollout status deployment/prometheus --timeout=180s
+          kubectl -n monitoring rollout status deployment/grafana --timeout=180s
+          kubectl get pods -A -o wide
+      - name: Smoke test the deployed app
+        run: |
+          curl -fsS http://localhost:30080/healthz
+          curl -fsS http://localhost:30080/api/version
+          curl -fsS -X POST http://localhost:30080/api/scan -H 'Content-Type: application/json' \
+            -d '{"url":"https://paypa1-secure-login.xyz/verify"}' | python3 -c \
+            'import json,sys; r=json.load(sys.stdin); print(r["grade"], r["verdict"]); assert r["verdict"] == "Likely phishing"'
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:30080/api/scan \
+            -H 'Content-Type: application/json' -d '{"url":"http://169.254.169.254/"}')
+          test "$code" = 400 && echo "SSRF guard OK (HTTP $code)"
+      - name: Verify Prometheus scrapes both pods
+        run: |
+          for i in $(seq 1 20); do
+            up=$(curl -s 'http://localhost:30090/api/v1/query?query=sum(up{job="linklens"})' \
+              | python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(int(float(r[0]["value"][1])) if r else 0)')
+            echo "linklens targets up: $up"
+            [ "$up" -ge 2 ] && exit 0
+            sleep 6
+          done
+          exit 1
+      - name: Show cluster state on failure
+        if: failure()
+        run: |
+          kubectl get all -A
+          kubectl -n linklens describe pods
+          kubectl -n linklens logs -l app=linklens --tail=50
