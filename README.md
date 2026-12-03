@@ -33,17 +33,3 @@ LinkLens is a web app that tells you whether a link is safe to open. You paste a
 | **Grafana** | Shows those metrics on a live dashboard |
 
 **Tech stack:** Python (FastAPI) · Docker · Kubernetes (kind) · GitHub Actions · Prometheus · Grafana
-
-## Run it
-
-```bash
-./scripts/deploy-local.sh       # needs Docker, kind and kubectl
-```
-
-| Open | URL |
-|---|---|
-| LinkLens app | http://localhost:30080 |
-| Prometheus | http://localhost:30090 |
-| Grafana | http://localhost:30030 |
-
-Or run it without Kubernetes: `docker build -t linklens . && docker run -p 8000:8000 linklens`, then open http://localhost:8000.
