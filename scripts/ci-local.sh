@@ -38,7 +38,7 @@ want=$(kubectl -n linklens get deploy linklens -o jsonpath='{.spec.replicas}')
 for i in $(seq 1 30); do
   # Old pods linger in service discovery briefly after a rollout: wait for exactly $want targets, all up.
   state=$(curl -sG http://localhost:30090/api/v1/query --data-urlencode 'query=up{job="linklens"}' \
-    | $PY -c 'import json,sys; v=[r["value"][1] for r in json.load(sys.stdin)["data"]["result"]]; print(len(v), v.count("1"))')
+    | $PY -c 'import json,sys; v=[r["value"][1] for r in json.load(sys.stdin)["data"]["result"]]; print(len(v), v.count("1"))' || true)
   [ "$state" = "$want $want" ] && { echo "Prometheus: $want/$want linklens targets up"; break; }
   sleep 5
 done

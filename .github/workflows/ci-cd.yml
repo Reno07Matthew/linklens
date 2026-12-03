@@ -129,7 +129,7 @@ jobs:
           want=$(kubectl -n linklens get deploy linklens -o jsonpath='{.spec.replicas}')
           for i in $(seq 1 30); do
             state=$(curl -sG http://localhost:30090/api/v1/query --data-urlencode 'query=up{job="linklens"}' \
-              | python3 -c 'import json,sys; v=[r["value"][1] for r in json.load(sys.stdin)["data"]["result"]]; print(len(v), v.count("1"))')
+              | python3 -c 'import json,sys; v=[r["value"][1] for r in json.load(sys.stdin)["data"]["result"]]; print(len(v), v.count("1"))' || true)
             echo "linklens targets (total up): $state"
             [ "$state" = "$want $want" ] && exit 0
             sleep 6

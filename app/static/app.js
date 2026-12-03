@@ -9,7 +9,8 @@ function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k === "class") n.className = v;
-    else if (k.startsWith("data-") || k === "style") n.setAttribute(k, v);
+    else if (k.startsWith("data-")) n.setAttribute(k, v);
+    else if (k.startsWith("--")) n.style.setProperty(k, v); // CSSOM, so the CSP's style-src still allows it
     else n[k] = v;
   }
   for (const k of kids.flat()) if (k != null) n.append(k);
@@ -38,7 +39,7 @@ function renderAnatomy(parts, checks) {
   box.replaceChildren(...segs.map(([key, text, name], i) => {
     const mine = checks.filter((c) => c.part === key);
     const notes = mine.filter((c) => c.severity === "warn" || c.severity === "fail");
-    return el("div", { class: "seg", "data-sev": mine.length ? worst(mine) : "none", style: `--i:${i}` },
+    return el("div", { class: "seg", "data-sev": mine.length ? worst(mine) : "none", "--i": i },
       el("span", { class: "seg-text", title: text }, text),
       el("span", { class: "seg-name" }, name),
       notes.length ? el("ul", { class: "seg-notes" }, notes.map((c) => el("li", { class: c.severity }, c.label))) : null);

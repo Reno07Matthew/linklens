@@ -76,7 +76,8 @@ def _lookalike_of(label):
     for brand in BRANDS:
         if label == brand:
             return None
-        if norm == brand or (len(brand) >= 5 and _edit_distance(label, brand) == 1):
+        # Edit distance only for brands of 6+ letters: short ones collide with real words (apply ~ apple).
+        if norm == brand or (len(brand) >= 6 and _edit_distance(label, brand) == 1):
             return brand
     return None
 
@@ -216,10 +217,24 @@ def is_public_host(host):
     except ValueError:
         try:
             addrs = {ipaddress.ip_address(ai[4][0].split("%")[0]) for ai in socket.getaddrinfo(host, None)}
-        except socket.gaierror:
+        except (socket.gaierror, UnicodeError):
             # Unresolvable: nothing to reach, the probe will report it as unreachable.
             return True
-    return all(a.is_global for a in addrs)
+    return all(_embedded_v4(a).is_global and a.is_global for a in addrs)
+
+
+NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
+def _embedded_v4(addr):
+    """IPv6 forms that carry an IPv4 address (mapped, 6to4, NAT64, v4-compatible) are judged by that address."""
+    if addr.version == 4:
+        return addr
+    if addr.ipv4_mapped or addr.sixtofour:
+        return addr.ipv4_mapped or addr.sixtofour
+    if addr in NAT64 or int(addr) < 2 ** 32:
+        return ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
+    return addr
 
 
 def _tls_info(host, port):
@@ -230,7 +245,7 @@ def _tls_info(host, port):
                 cert = tls.getpeercert()
     except ssl.SSLCertVerificationError as e:
         return {"valid": False, "error": e.verify_message or str(e)}
-    except (OSError, ssl.SSLError) as e:
+    except (OSError, ssl.SSLError, UnicodeError, ValueError) as e:
         return {"valid": False, "error": f"TLS handshake failed: {e}"}
     issuer = dict(x[0] for x in cert.get("issuer", ()))
     days = int((ssl.cert_time_to_seconds(cert["notAfter"]) - time.time()) // 86400)
@@ -255,7 +270,7 @@ def probe(url):
                     error = "Redirect points to a private or unsupported address; stopped following."
                     break
                 chain.append(current)
-    except httpx.HTTPError as e:
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError, UnicodeError) as e:
         error = f"Could not load the site ({type(e).__name__})."
         if len(chain) == 1:
             headers = None

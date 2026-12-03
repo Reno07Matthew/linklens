@@ -135,3 +135,25 @@ def test_brand_hidden_in_hyphenated_domain():
     assert severities(analyze_url("https://g00gle-account.top"))["lookalike"] == "fail"
     assert severities(analyze_url("https://paypal-support.com"))["brand-in-domain"] == "warn"
     assert "brand-in-domain" not in severities(analyze_url("https://paypal.com"))
+
+
+def test_real_words_near_short_brands_are_not_lookalikes():
+    for url in ("https://apply.com", "https://applet.com", "https://ample.com"):
+        assert "lookalike" not in severities(analyze_url(url)), url
+    assert severities(analyze_url("https://githubb.com"))["lookalike"] == "fail"
+    assert severities(analyze_url("https://app1e.com"))["lookalike"] == "fail"
+
+
+def test_ipv6_wrapped_private_addresses_are_blocked():
+    for host in ("::127.0.0.1", "64:ff9b::7f00:1", "::ffff:10.0.0.1", "2002:7f00:1::"):
+        assert not is_public_host(host), host
+
+
+def test_is_public_host_survives_invalid_labels():
+    assert is_public_host("a" * 64 + ".com") in (True, False)
+
+
+def test_probe_never_raises_on_bad_urls():
+    from app.scanner import probe
+    r = probe("http://⒈.com/")
+    assert r["reachable"] is False

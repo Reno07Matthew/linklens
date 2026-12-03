@@ -2,7 +2,7 @@
 import os
 from collections import deque
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
@@ -58,7 +58,12 @@ def normalize(raw):
     raw = raw.strip()
     if "://" not in raw:
         raw = "https://" + raw
-    parts = urlsplit(raw)
+    try:
+        parts = urlsplit(raw)
+        parts.port  # raises ValueError for ports like :abc or :99999
+    except ValueError:
+        REJECTED.labels("invalid").inc()
+        raise HTTPException(400, "That doesn't look like a valid link. Check the address and port.")
     if parts.scheme not in ("http", "https"):
         REJECTED.labels("scheme").inc()
         raise HTTPException(400, "Only http:// and https:// links can be scanned.")
@@ -68,7 +73,7 @@ def normalize(raw):
     if not scanner.is_public_host(parts.hostname):
         REJECTED.labels("private").inc()
         raise HTTPException(400, "This link points to a private or local address, which LinkLens does not scan.")
-    return raw
+    return urlunsplit(parts._replace(netloc=parts.netloc.lower()))  # urlsplit already lowercased the scheme
 
 
 @app.get("/", include_in_schema=False)

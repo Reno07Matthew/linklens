@@ -69,3 +69,12 @@ def test_own_security_headers(client):
     assert h["x-content-type-options"] == "nosniff"
     assert h["x-frame-options"] == "DENY"
     assert "referrer-policy" in h and "permissions-policy" in h
+
+
+@pytest.mark.parametrize("url", ["https://[::1", "example.com:99999", "example.com:abc"])
+def test_malformed_links_get_400_not_500(client, url):
+    assert client.post("/api/scan", json={"url": url}).status_code == 400
+
+
+def test_scheme_is_normalised(client):
+    assert client.post("/api/scan", json={"url": "HTTPS://Example.com/x"}).json()["url"] == "https://example.com/x"
