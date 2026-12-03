@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LinkLens</title>
+  <meta name="description" content="Check a link before you click it: phishing tricks, security headers, certificate and redirects.">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="/" aria-label="LinkLens home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="14" r="9.5"/><path d="M21 21l7 7"/></svg>
+      LinkLens
+    </a>
+    <a class="bar-link" href="#recent">Recent scans</a>
+  </header>
+
+  <main>
+    <section class="intro">
+      <h1>Check a link before you click&nbsp;it.</h1>
+      <p class="lede">Paste any link. LinkLens takes the address apart, looks for the tricks phishing pages use, and tests how well the site protects its visitors.</p>
+
+      <form id="scan-form" class="scan" autocomplete="off" novalidate>
+        <label for="url" class="sr-only">Link to check</label>
+        <input id="url" name="url" type="text" inputmode="url" spellcheck="false"
+               placeholder="paste a link, e.g. paypa1.com/login" required>
+        <button type="submit" id="scan-btn">Scan link</button>
+      </form>
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+
+      <div class="examples">
+        <span>Try</span>
+        <button type="button" data-try="https://github.com">github.com</button>
+        <button type="button" data-try="https://paypa1.com/login/verify">paypa1.com/login/verify</button>
+        <button type="button" data-try="https://paypal.com.account-check.xyz/signin">paypal.com.account-check.xyz</button>
+        <button type="button" data-try="http://neverssl.com">neverssl.com</button>
+      </div>
+    </section>
+
+    <section id="result" class="result" aria-live="polite" hidden>
+      <div class="specimen">
+        <div id="anatomy" class="anatomy"></div>
+      </div>
+
+      <div class="verdict">
+        <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-track" cx="60" cy="60" r="52"/>
+          <circle id="ring-fill" class="ring-fill" cx="60" cy="60" r="52"/>
+        </svg>
+        <div class="ring-label"><span id="grade">–</span><small id="score"></small></div>
+        <div class="verdict-text">
+          <h2 id="verdict"></h2>
+          <p id="summary"></p>
+          <p id="meta" class="meta"></p>
+        </div>
+      </div>
+
+      <div id="sections" class="sections"></div>
+    </section>
+
+    <section id="recent" class="recent">
+      <h2>Recent scans</h2>
+      <p id="recent-empty" class="empty">Nothing scanned yet. Paste a link above, or pick one of the examples.</p>
+      <table id="recent-table" hidden>
+        <thead><tr><th scope="col">Grade</th><th scope="col">Link</th><th scope="col">Verdict</th><th scope="col">When</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>LinkLens checks the address and the site's public setup. It can't see what a page does after you log in.</span>
+    <span id="version"></span>
+  </footer>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

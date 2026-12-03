@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  - monitoring/prometheus.yaml
+  - monitoring/grafana.yaml
+configMapGenerator:
+  - name: grafana-dashboards
+    namespace: monitoring
+    files: [monitoring/linklens.json]
+    options: { disableNameSuffixHash: true }
