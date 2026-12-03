@@ -4,7 +4,7 @@
 
 **Check a link before you click it.** LinkLens takes a URL apart, looks for the tricks phishing pages use, and tests how well the site protects its visitors: security headers, TLS certificate and redirect chain. Each link gets one A–F grade.
 
-![LinkLens scanning a phishing-style link](docs/screenshots/01-ui-phishing.png)
+![LinkLens scanning a phishing-style link](docs/screenshots/02-ui-phishing.png)
 
 It's also an end-to-end DevOps project: tested and security-scanned in CI, shipped as a hardened container, deployed to Kubernetes, and watched by Prometheus + Grafana.
 

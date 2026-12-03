@@ -2,11 +2,15 @@
 
 **End-to-end DevOps: CI/CD, Docker, Kubernetes and Monitoring**
 
-**Name:** ______________________ &nbsp;&nbsp; **Register No.:** ______________________
-
-**Class:** MCA &nbsp;&nbsp; **Course:** DevOps (CIA 3) &nbsp;&nbsp; **Date:** 3 December 2026
-
-**Source code:** https://github.com/Reno07Matthew/linklens
+| Student details | |
+|---|---|
+| **Name** | Reno Reji Matthew |
+| **Class** | 5 MCA A |
+| **Roll No.** | 2547145 |
+| **Course** | DevOps (CIA 3) |
+| **Date** | 3 December 2026 |
+| **Source code** | https://github.com/Reno07Matthew/linklens |
+| **Live app (local)** | http://localhost:30080 |
 
 ---
 
@@ -33,17 +37,27 @@ To build a small web application and take it through a complete DevOps lifecycle
 
 The result is one grade from A to F with a verdict: *Looks safe*, *Use caution*, *Risky* or *Likely phishing*.
 
-![LinkLens result for a phishing-style link](screenshots/01-ui-phishing.png)
+The app runs at **http://localhost:30080** (Kubernetes NodePort). All screenshots below were taken at laptop size (1440 × 900).
 
-*Figure 1: The address is split into parts, and each suspicious part is underlined in red or amber with the reason underneath.*
+![LinkLens home page](screenshots/01-ui-home.png)
 
-![LinkLens result for github.com](screenshots/02-ui-safe.png)
+*Figure 1: The home page at http://localhost:30080. Paste a link or pick one of the examples.*
 
-*Figure 2: A safe site (github.com) gets an A.*
+![LinkLens result for a phishing-style link](screenshots/02-ui-phishing.png)
 
-![LinkLens on a phone](screenshots/03-ui-mobile.png)
+*Figure 2: Scanning `paypal.com.account-check.xyz/signin`. The address is split into parts, each suspicious part is underlined with the reason underneath, and the overall verdict is "Likely phishing" (F).*
 
-*Figure 3: The page also works on a phone.*
+![Detailed checks](screenshots/03-ui-phishing-checks.png)
+
+*Figure 3: The four groups of checks for the same link, each with a short explanation.*
+
+![LinkLens result for github.com](screenshots/04-ui-safe.png)
+
+*Figure 4: A safe site (github.com) gets an A. Valid certificate, security headers in place, no phishing patterns.*
+
+![Recent scans](screenshots/05-ui-recent.png)
+
+*Figure 5: The recent-scans list. Click a link to scan it again.*
 
 ## 3. Tools used
 
@@ -59,33 +73,52 @@ The result is one grade from A to F with a verdict: *Looks safe*, *Use caution*,
 | Monitoring | Prometheus, Grafana | v3.16.0, 13.3.2 |
 | Version control | Git, GitHub | — |
 
-## 4. Architecture
+<div class="landscape">
+<h2>4. Architecture</h2>
+<img src="screenshots/00-architecture.png" alt="Architecture diagram">
+<p class="cap"><em>Figure 6: Architecture of the project. Code goes from GitHub through the CI/CD pipeline into the Kubernetes cluster, where Prometheus and Grafana monitor it.</em></p>
+</div>
 
-```
- Developer
-    │ git push / git tag
-    ▼
- ┌──────────────────────────── CI/CD pipeline (GitHub Actions) ────────────────────────────┐
- │  1. Test        2. Build             3. Scan          4. Push         5. Deploy + verify  │
- │  pytest   ──►   docker build   ──►   Trivy     ──►    GHCR      ──►   kind cluster,       │
- │  Bandit                              (fail on                         smoke test,         │
- │                                      HIGH/CRITICAL)                   Prometheus check    │
- └──────────────────────────────────────────────────────────────────────────────────────────┘
-                                                │
-                                                ▼
- ┌──────────────────────────── Kubernetes cluster ──────────────────────────────────────────┐
- │  namespace: linklens                         namespace: monitoring                       │
- │  ┌─────────────────────────────┐             ┌──────────────────────────────────────┐    │
- │  │ Deployment linklens         │  /metrics   │ Prometheus  (scrapes every 15 s,     │    │
- │  │  ├─ pod 1  (FastAPI :8000)  │◄────────────│              evaluates 4 alert rules) │    │
- │  │  └─ pod 2  (FastAPI :8000)  │             │      ▲                                │    │
- │  │ Service NodePort :30080     │             │ Grafana (dashboard, reads Prometheus)│    │
- │  └─────────────────────────────┘             └──────────────────────────────────────┘    │
- └──────────────────────────────────────────────────────────────────────────────────────────┘
-        ▲ browser :30080              Prometheus UI :30090          Grafana UI :30030
-```
+### Components
 
-## 5. Project structure
+| # | Component | Technology | What it does | Where / how to reach it |
+|---|---|---|---|---|
+| 1 | Source code repository | Git, GitHub | Stores the app, tests, Dockerfile, Kubernetes YAML and the pipeline. Every push starts the pipeline | https://github.com/Reno07Matthew/linklens |
+| 2 | CI/CD pipeline | GitHub Actions | Runs three jobs in order: test & code scan → build, scan & push → deploy & verify. Stops at the first failure | `.github/workflows/ci-cd.yml`, the **Actions** tab on GitHub |
+| 3 | Unit tests | pytest | 32 tests for URL checks, grading, SSRF guard and the API | `tests/` |
+| 4 | Code security scan | Bandit | Looks for insecure Python code patterns | Pipeline job 1 |
+| 5 | Container image | Docker | Packages the app with Python 3.13; runs as a non-root user with a health check | `Dockerfile` |
+| 6 | Image vulnerability scan | Trivy | Blocks the pipeline if the image has a fixable HIGH or CRITICAL vulnerability | Pipeline job 2 |
+| 7 | Container registry | GitHub Container Registry (GHCR) | Stores every built image, tagged by commit and version | `ghcr.io/reno07matthew/linklens` |
+| 8 | Kubernetes cluster | kind (Kubernetes in Docker) | Runs all workloads on one node, `linklens-control-plane` | `kubectl get nodes` |
+| 9 | Namespace `linklens` | Kubernetes Namespace | Keeps the application's resources separate | `k8s/namespace.yaml` |
+| 10 | Deployment | Kubernetes Deployment | Keeps 2 copies (pods) of the app running, replaces failed pods, does zero-downtime rolling updates | `k8s/deployment.yaml` |
+| 11 | Pods | FastAPI + Uvicorn | Serve the web page, the scan API, `/healthz` and `/metrics` | Inside the cluster, port 8000 |
+| 12 | Service | Kubernetes NodePort Service | One stable address that spreads traffic over both pods | **http://localhost:30080** |
+| 13 | Namespace `monitoring` | Kubernetes Namespace | Keeps the monitoring tools separate from the app | `k8s/namespace.yaml` |
+| 14 | Prometheus | Prometheus 3.16 | Finds the app pods through the Kubernetes API, collects their metrics every 15 s, and evaluates 4 alert rules | **http://localhost:30090** |
+| 15 | Alert rules | PromQL | LinkLensDown, LinkLensDegraded, PhishingSurge, SlowScans | `k8s/monitoring/prometheus.yaml` |
+| 16 | Grafana | Grafana 13.3 | Dashboard with 10 panels that reads from Prometheus. Set up from files, with no manual clicks | **http://localhost:30030** |
+| 17 | Websites being scanned | The internet | LinkLens pods connect to them to check headers, certificates and redirects | Outbound from the pods |
+
+## 5. Access links
+
+| What | URL | Notes |
+|---|---|---|
+| LinkLens web app | http://localhost:30080 | Main application (Kubernetes NodePort) |
+| Health check | http://localhost:30080/healthz | Returns `{"status":"ok"}` |
+| App version and pod | http://localhost:30080/api/version | Shows which pod answered |
+| API documentation | http://localhost:30080/docs | Interactive Swagger UI |
+| App metrics | http://localhost:30080/metrics | Raw Prometheus metrics |
+| Prometheus | http://localhost:30090 | Targets: `/targets`, alerts: `/alerts` |
+| Grafana dashboard | http://localhost:30030 | Opens the LinkLens dashboard; viewing needs no login |
+| GitHub repository | https://github.com/Reno07Matthew/linklens | Source code and README |
+| CI/CD runs | https://github.com/Reno07Matthew/linklens/actions | Pipeline history |
+| Container image | ghcr.io/reno07matthew/linklens | Built by the pipeline |
+
+The `localhost` links work while the kind cluster is running (`./scripts/deploy-local.sh` starts it).
+
+## 6. Project structure
 
 ```
 linklens/
@@ -108,7 +141,7 @@ linklens/
 └── .github/workflows/ci-cd.yml
 ```
 
-## 6. Step 1: Application and tests
+## 7. Step 1: Application and tests
 
 The scanner logic is in `app/scanner.py`, and `app/main.py` exposes it:
 
@@ -134,13 +167,13 @@ bandit -r app
 
 ![pytest output](screenshots/10-pytest.png)
 
-*Figure 4: All 32 tests pass.*
+*Figure 7: All 32 tests pass.*
 
 ![bandit output](screenshots/11-bandit.png)
 
-*Figure 5: Bandit (a static security scanner for Python) finds no issues.*
+*Figure 8: Bandit (a static security scanner for Python) finds no issues.*
 
-## 7. Step 2: Docker
+## 8. Step 2: Docker
 
 **Dockerfile:**
 
@@ -186,11 +219,11 @@ docker run -d --name linklens-test -p 8088:8000 linklens:v1.2.0
 
 ![docker build](screenshots/12-docker-build.png)
 
-*Figure 6: Building the image (209 MB).*
+*Figure 9: Building the image (209 MB).*
 
 ![docker run](screenshots/13-docker-run.png)
 
-*Figure 7: The container is healthy and runs as user 10001 (not root). A phishing link gets an F, and a request to the cloud-metadata address is refused with HTTP 400.*
+*Figure 10: The container is healthy and runs as user 10001 (not root). A phishing link gets an F, and a request to the cloud-metadata address is refused with HTTP 400.*
 
 ### Image vulnerability scan with Trivy
 
@@ -198,15 +231,15 @@ The first scan of the image found **2 HIGH vulnerabilities**: one in a Debian li
 
 ![Trivy before](screenshots/14-trivy-before.png)
 
-*Figure 8: Trivy before hardening: 2 HIGH findings.*
+*Figure 11: Trivy before hardening: 2 HIGH findings.*
 
 The fix was two lines in the Dockerfile: patch OS packages with `apt-get upgrade`, and remove pip and setuptools from the final image. After the change Trivy reports **0** fixable HIGH or CRITICAL issues and exits with code 0. The CI pipeline uses that exit code as a gate.
 
 ![Trivy after](screenshots/15-trivy-after.png)
 
-*Figure 9: Trivy after hardening: clean.*
+*Figure 12: Trivy after hardening: clean.*
 
-## 8. Step 3: Kubernetes
+## 9. Step 3: Kubernetes
 
 A local cluster is created with **kind** (Kubernetes in Docker). `scripts/kind-config.yaml` publishes the three NodePorts on `localhost`.
 
@@ -220,7 +253,7 @@ kubectl apply -k k8s/
 
 ![kind cluster](screenshots/20-kind-cluster.png)
 
-*Figure 10: The kind cluster and its node.*
+*Figure 13: The kind cluster and its node.*
 
 **Manifests** (all applied together with Kustomize):
 
@@ -271,17 +304,17 @@ spec:
 
 ![kubectl apply](screenshots/21-kubectl-apply.png)
 
-*Figure 11: One command applies all manifests.*
+*Figure 14: One command applies all manifests.*
 
 ![Kubernetes resources](screenshots/22-k8s-resources.png)
 
-*Figure 12: 2/2 LinkLens pods running, plus Prometheus and Grafana in the `monitoring` namespace.*
+*Figure 15: 2/2 LinkLens pods running, plus Prometheus and Grafana in the `monitoring` namespace.*
 
 ![Security context](screenshots/23-k8s-security.png)
 
-*Figure 13: The security settings, resource limits and probes as Kubernetes applied them.*
+*Figure 16: The security settings, resource limits and probes as Kubernetes applied them.*
 
-## 9. Step 4: CI/CD pipeline
+## 10. Step 4: CI/CD pipeline
 
 File: `.github/workflows/ci-cd.yml`. It runs on every push and pull request to `main`, and on version tags (`v*`).
 
@@ -299,7 +332,7 @@ Pull requests run jobs 1 and 2 without pushing anything. Only `main` and tags ar
 
 ![Local pipeline run](screenshots/30-pipeline-local.png)
 
-*Figure 14: Test → Bandit → build → Trivy → rolling deploy → verify. Exit code 0.*
+*Figure 17: Test → Bandit → build → Trivy → rolling deploy → verify. Exit code 0.*
 
 ### Pipeline run on GitHub Actions
 
@@ -307,11 +340,15 @@ Pushing to GitHub started the real pipeline. The first push of `main` and the `v
 
 ![GitHub Actions run](screenshots/51-github-actions.png)
 
-*Figure 15: GitHub Actions: test → build/scan/push → deploy & verify, all green (3 min 5 s).*
+*Figure 18: GitHub Actions: test → build/scan/push → deploy & verify, all green (3 min 5 s).*
 
 ![GitHub Actions from the CLI](screenshots/50-github-actions-cli.png)
 
-*Figure 16: The same runs from the `gh` CLI. The deploy job's log shows the rollout, a phishing link graded F, the SSRF guard returning 400, and Prometheus seeing both pods (`2 2`).*
+*Figure 19: The same runs from the `gh` CLI. The deploy job's log shows the rollout, a phishing link graded F, the SSRF guard returning 400, and Prometheus seeing both pods (`2 2`).*
+
+![GitHub repository](screenshots/52-github-repo.png)
+
+*Figure 20: The public GitHub repository, with the passing CI/CD badge at the top of the README.*
 
 
 ### Rolling update
@@ -320,11 +357,11 @@ While the pipeline deployed v1.1.0, the pod list was watched live. A new pod sta
 
 ![Rolling update](screenshots/31-rollout-watch.png)
 
-*Figure 17: Pod events during the rolling update.*
+*Figure 21: Pod events during the rolling update.*
 
 ![Rollout history](screenshots/32-rollout-history.png)
 
-*Figure 18: Rollout history and ReplicaSets. Old ReplicaSets are kept so a rollback is instant.*
+*Figure 22: Rollout history and ReplicaSets. Old ReplicaSets are kept so a rollback is instant.*
 
 ### Rollback
 
@@ -332,7 +369,7 @@ While the pipeline deployed v1.1.0, the pod list was watched live. A new pod sta
 
 ![Rollback](screenshots/33-rollback.png)
 
-*Figure 19: Rollback. `/api/version` confirms that v1.0.0 is serving again.*
+*Figure 23: Rollback. `/api/version` confirms that v1.0.0 is serving again.*
 
 ### Self-healing
 
@@ -340,9 +377,9 @@ When a pod was deleted on purpose, the Deployment created a replacement within a
 
 ![Self-healing](screenshots/34-self-healing.png)
 
-*Figure 20: The deleted pod was replaced automatically.*
+*Figure 24: The deleted pod was replaced automatically.*
 
-## 10. Step 5: Monitoring
+## 11. Step 5: Monitoring
 
 ### Metrics exposed by the app (`/metrics`)
 
@@ -374,19 +411,19 @@ Prometheus discovers pods through the Kubernetes API and scrapes every pod that 
 
 ![Load test](screenshots/40-load-test.png)
 
-*Figure 21: Load test output.*
+*Figure 25: Load test output.*
 
 ![Prometheus targets](screenshots/41-prom-targets.png)
 
-*Figure 22: Prometheus target health. Both LinkLens pods are UP.*
+*Figure 26: Prometheus target health. Both LinkLens pods are UP.*
 
 ![Prometheus query](screenshots/43-prom-graph.png)
 
-*Figure 23: PromQL query: scans per minute, split by grade.*
+*Figure 27: PromQL query: scans per minute, split by grade.*
 
 ![Prometheus alerts](screenshots/42-prom-alerts.png)
 
-*Figure 24: The load test sent many phishing links, so the PhishingSurge alert really fired.*
+*Figure 28: The load test sent many phishing links, so the PhishingSurge alert really fired.*
 
 ### Grafana dashboard
 
@@ -394,7 +431,7 @@ The dashboard is stored in the repository (`k8s/monitoring/linklens.json`) and l
 
 ![Grafana dashboard](screenshots/44-grafana.png)
 
-*Figure 25: Total scans, phishing count, healthy pods, p95 scan time, scans per minute by grade, grade distribution, scan duration, most failed checks, rejected requests and memory per pod.*
+*Figure 29: Total scans, phishing count, healthy pods, p95 scan time, scans per minute by grade, grade distribution, scan duration, most failed checks, rejected requests and memory per pod.*
 
 ### Outage drill
 
@@ -402,17 +439,17 @@ To prove that alerting works, the app was scaled to zero replicas. About a minut
 
 ![Outage drill](screenshots/45-outage-drill.png)
 
-*Figure 26: Scaling to zero. The Prometheus API reports LinkLensDown as firing.*
+*Figure 30: Scaling to zero. The Prometheus API reports LinkLensDown as firing.*
 
 ![Alert firing](screenshots/46-alert-firing.png)
 
-*Figure 27: LinkLensDown firing in the Prometheus UI.*
+*Figure 31: LinkLensDown firing in the Prometheus UI.*
 
 ![Recovery](screenshots/47-outage-recover.png)
 
-*Figure 28: Recovery.*
+*Figure 32: Recovery.*
 
-## 11. Problems found and fixed during the project
+## 12. Problems found and fixed during the project
 
 | # | Problem | How it was found | Fix |
 |---|---|---|---|
@@ -427,7 +464,7 @@ To prove that alerting works, the app was scaled to zero replicas. About a minut
 | 9 | Real words like `apply.com` were flagged as imitating *apple* | Code review | Spelling-distance rule only for brand names of 6+ letters |
 | 10 | IPv6 forms such as `64:ff9b::7f00:1` could hide a private IPv4 address from the SSRF guard | Code review | The guard unwraps IPv4 addresses embedded in IPv6. Tests added. Shipped as v1.3.0 |
 
-## 12. Result
+## 13. Result
 
 | Requirement | Done |
 |---|---|
@@ -440,11 +477,11 @@ To prove that alerting works, the app was scaled to zero replicas. About a minut
 | Monitoring | Prometheus with pod auto-discovery and 4 alert rules, Grafana dashboard as code |
 | Alerting tested | PhishingSurge fired under load; LinkLensDown fired during the outage drill |
 
-## 13. Conclusion
+## 14. Conclusion
 
 The project took a working application from source code to a monitored Kubernetes deployment, with each step automated. Testing, scanning and review caught real problems: two vulnerable packages in the image, scoring bugs, crash cases, an SSRF gap, and two bugs in the pipeline's own checks. Each was fixed before it reached the running app. Kubernetes kept the app available through updates, a rollback and a deleted pod. Prometheus and Grafana showed what the app was doing and raised an alert when it went down.
 
-## 14. How to run it
+## 15. How to run it
 
 ```bash
 git clone https://github.com/Reno07Matthew/linklens.git && cd linklens
