@@ -127,7 +127,7 @@ jobs:
       - name: Verify Prometheus scrapes both pods
         run: |
           for i in $(seq 1 20); do
-            up=$(curl -s 'http://localhost:30090/api/v1/query?query=sum(up{job="linklens"})' \
+            up=$(curl -sG http://localhost:30090/api/v1/query --data-urlencode 'query=sum(up{job="linklens"})' \
               | python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(int(float(r[0]["value"][1])) if r else 0)')
             echo "linklens targets up: $up"
             [ "$up" -ge 2 ] && exit 0

@@ -35,7 +35,7 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:30080/api
   -H 'Content-Type: application/json' -d '{"url":"http://169.254.169.254/"}')
 [ "$code" = 400 ] && echo "SSRF guard OK (HTTP $code)"
 for i in $(seq 1 20); do
-  up=$(curl -s 'http://localhost:30090/api/v1/query?query=sum(up{job="linklens"})' \
+  up=$(curl -sG http://localhost:30090/api/v1/query --data-urlencode 'query=sum(up{job="linklens"})' \
     | $PY -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(int(float(r[0]["value"][1])) if r else 0)')
   [ "$up" -ge 2 ] && { echo "Prometheus: $up linklens targets up"; break; }
   sleep 5
